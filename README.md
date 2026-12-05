@@ -2,61 +2,47 @@
 
 **A quieter space to check in, write, and reflect.**
 
-Serenity AI is a React and TypeScript wellness app with an AI conversation interface, mood tracking, private journaling views, mindfulness exercises, and a community area. The product is designed for reflection and everyday wellbeing—not diagnosis, treatment, or emergency response.
+Serenity AI is a React and TypeScript wellness project with an AI companion, mood tracking, private journaling, mindfulness exercises, and a peer community. It is for everyday reflection, not clinical or emergency care.
 
-[Explore the deployed app](https://serenityai-ten.vercel.app/) · [Run locally](#run-locally) · [Read the safety notes](#privacy-and-safety)
-
-| Talk | Notice | Reflect |
-| :--- | :--- | :--- |
-| An AI companion for supportive conversation. | Mood check-ins and insight views for spotting patterns. | A journal, mindfulness tools, and a community forum. |
-
-## What is in this repository
-
-The application lives in [`SERENITY-AI/serene-ai-garden`](SERENITY-AI/serene-ai-garden). Its pages and components include:
-
-- **AI Companion** — conversational UI, mood-aware prompts, and voice-related browser features.
-- **Mood Tracker and Wellness Insights** — check-ins and visual summaries.
-- **Smart Journaling** — writing, review, and export-oriented interfaces.
-- **Mindfulness** — breathing and sound-based exercises.
-- **Community** — posts and votes backed by Supabase.
-- **Crisis Resources** — links and phone numbers for finding human help.
-
-The stack is React 18, TypeScript, Vite, Tailwind CSS, Radix UI, Supabase, and Google's Generative AI client. This is a client-side app; there is no API server or `/api/ai/*` implementation in this repository.
+[Try the live app](https://serenityai-ten.vercel.app/) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md)
 
 ## Run locally
 
+Use Node.js 22 and npm. From the repository root:
+
 ```bash
-git clone https://github.com/Ninjax26/SERENITY-AI.git
-cd SERENITY-AI/SERENITY-AI/serene-ai-garden
-npm install
+cd SERENITY-AI/serene-ai-garden
+npm ci
 cp .env.example .env
 npm run dev
 ```
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` for the Supabase-backed features. The current AI integration also reads `VITE_GEMINI_API_KEY` from the Vite client environment.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` using your project's public Supabase settings. See the [Supabase setup notes](SERENITY-AI/serene-ai-garden/supabase/NEW_PROJECT_RESTORE.md) for database and authentication setup.
 
-For a production deployment, do **not** put a private or billable Gemini credential in a `VITE_` variable: Vite embeds those values in browser-delivered JavaScript. Move AI calls behind a server-side endpoint and store the key only in server environment variables. Supabase data access also depends on correctly configured Row Level Security policies; this repository alone does not establish those policies.
+To try AI features locally, set the server-only `GEMINI_API_KEY` and run `node --experimental-strip-types scripts/ai-dev-server.mjs` from the app directory in a second terminal. Vite forwards `/api/ai` to that harness. On Vercel, the function handles the route directly. Never put a private key in a `VITE_` variable.
 
-Run `npm run build` to check the production frontend bundle and `npm run lint` for the repository's ESLint checks.
+## Code map
+
+The [app directory](SERENITY-AI/serene-ai-garden/) is also Vercel's configured project root.
+
+| Path within the app | Purpose |
+| --- | --- |
+| `src/App.tsx`, `src/pages/` | Routing and page composition |
+| `src/components/` | Practice screens, shared UI, and lazy-loaded games in `games/` |
+| `src/hooks/`, `src/lib/` | Auth state, theme, and shared logic |
+| `api/ai.ts` | Server-side Gemini calls, authentication, and request limits |
+| `supabase/` | Database policy SQL and setup notes |
+| `tests/`, `scripts/` | Automated tests, local harness, and browser checks |
+| `public/` | Branding and mindfulness audio |
+
+## Verify
+
+From the app directory, run `npm run typecheck`, `npm test`, and `npm run build`. To smoke-test the built UI, run `npm run preview` and then `npm run test:browser` in another terminal. Use `CHROME_PATH` if Chrome is installed somewhere nonstandard. Browser fixtures do not verify real OAuth, database writes, or Gemini.
+
+For a quick demo, start with the grounding exercise on Home, then try Mood Tracker or a breathing exercise. Games load separately when opened.
 
 ## Privacy and safety
 
-- This is a software project, not a clinical service. AI responses can be wrong or inappropriate and should not be treated as medical advice.
-- Do not assume messages or journal entries are end-to-end encrypted. No such guarantee is established by the checked-in code.
-- The repository includes a crisis-resource page, but it does not provide monitored emergency intervention. In immediate danger, contact local emergency services or a qualified professional directly.
-- Verify your own Supabase authentication, access policies, data retention, and any AI-provider data handling before accepting real users' sensitive information.
+Serenity is not a clinical service, and AI responses can be wrong. The app does not provide monitored emergency support or claim end-to-end encryption. Review the [database policies](SERENITY-AI/serene-ai-garden/supabase/secure_app_tables.sql) and [staging checklist](SERENITY-AI/serene-ai-garden/supabase/STAGING_CHECK.md) before using real personal data.
 
-## Project map
-
-```text
-SERENITY-AI/serene-ai-garden/
-├── src/pages/          # routes and page-level composition
-├── src/components/     # chat, journal, mood, mindfulness, and UI components
-├── src/aii.tsx         # current browser-side AI integration
-├── src/supabaseClient.ts
-└── public/             # static assets and exercise sounds
-```
-
-## License
-
-[MIT](LICENSE).
+[MIT License](LICENSE)

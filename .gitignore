@@ -17,3 +17,8 @@ dist-ssr/
 !.vscode/extensions.json
 .idea
 **/*.backup.gz
+
+# Local presentation and audit artifacts
+/final H-orbit.pptx.pptx
+/.impeccable/
+/baselines/

@@ -1,8 +1,8 @@
-import React from 'react';
+import GuideHeading from '@/components/GuideHeading';
 
 const PrivacyPolicy = () => (
-  <div className="max-w-3xl mx-auto py-12 px-4">
-    <h1 className="text-3xl font-bold mb-6">Privacy Policy</h1>
+  <div className="guide-reading">
+    <GuideHeading label="Reference / Privacy" title="Privacy policy" />
     <p className="text-gray-700 mb-6">Your privacy is important to us. This policy explains how Serenity AI collects, uses, and protects your information.</p>
 
     <section className="mb-8">
@@ -32,4 +32,4 @@ const PrivacyPolicy = () => (
   </div>
 );
 
-export default PrivacyPolicy; 
+export default PrivacyPolicy;

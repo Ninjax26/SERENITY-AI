@@ -1,21 +1,16 @@
-import { ArrowUpRight, BookOpen, Feather, Sparkles } from "lucide-react";
+import { Link } from 'react-router-dom';
+import GuideHeading from '@/components/GuideHeading';
 
-const notes = [
-  { title: "Why small check-ins matter", description: "A practical look at noticing emotions without turning every day into a self-improvement project.", icon: Sparkles, label: "Reflection" },
-  { title: "Designing a kinder AI companion", description: "The product questions behind tone, boundaries, and building support without pretending to replace care.", icon: Feather, label: "Behind the product" },
-  { title: "Journaling when you don’t know what to write", description: "Simple ways to begin with what is present, instead of waiting for the perfect insight.", icon: BookOpen, label: "Practice" },
-];
-
-const Blog = () => (
-  <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-    <div className="grid gap-8 md:grid-cols-[1fr_.7fr] md:items-end">
-      <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">Field notes</p><h1 className="mt-4 font-serif text-5xl font-bold tracking-tight sm:text-6xl">Ideas for a steadier inner life.</h1></div>
-      <p className="text-lg leading-8 text-slate-600 dark:text-slate-300">The Serenity journal is being prepared. These are the first topics on our desk, and published articles will appear here when they are ready.</p>
-    </div>
-    <div className="mt-12 grid gap-5 md:grid-cols-3">
-      {notes.map((note, index) => { const Icon = note.icon; return <article key={note.title} className="flex min-h-72 flex-col rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div className="flex items-center justify-between"><Icon className="h-6 w-6 text-emerald-700 dark:text-emerald-300" /><span className="text-xs font-black text-slate-300">0{index + 1}</span></div><p className="mt-10 text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">{note.label}</p><h2 className="mt-2 font-serif text-2xl font-bold">{note.title}</h2><p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{note.description}</p><span className="mt-auto inline-flex items-center gap-1 pt-6 text-sm font-bold text-slate-400">Coming soon <ArrowUpRight className="h-4 w-4" /></span></article>; })}
-    </div>
-  </div>
-);
-
-export default Blog;
+const prompts = [
+  ['01','Mood tracker','Give the day a name.','Before looking at the mood options, pick one word for today. Choose the closest match and leave a note about what influenced it.','/moodtracking','Try a check-in'],
+  ['02','Journal','Start in the middle.','Skip the introduction. Start with “The part I keep thinking about is…” and write three lines. A fragment is enough.','/smartjournaling','Open your journal'],
+  ['03','Community','Notice a small win.','Think of one ordinary thing that went better than expected. If you want to share, describe the moment without naming other people.','/community','Visit the circle'],
+] as const;
+export default function Blog() {
+  return <div className="guide-reading"><GuideHeading label="Notebook / Field notes" title="Notes to put into practice." description="Three starting points for days when a blank page feels a little too blank." />
+    {prompts.map(([number,label,title,body,to,action])=><section key={number} className="mb-6 grid gap-4 sm:grid-cols-[8rem_1fr]">
+      <p className="guide-kicker">{number} / {label}</p><div><h2 className="text-3xl">{title}</h2><p className="my-3 max-w-prose leading-7">{body}</p>
+        <Link to={to} className="font-semibold underline underline-offset-4">{action}</Link></div>
+    </section>)}
+  </div>;
+}

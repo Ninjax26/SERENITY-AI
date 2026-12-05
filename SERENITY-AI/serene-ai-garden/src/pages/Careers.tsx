@@ -1,10 +1,9 @@
+import GuideHeading from "@/components/GuideHeading";
 import { ArrowRight, HeartHandshake, Mail } from "lucide-react";
 
 const Careers = () => (
-  <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-24">
-    <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">Careers</p>
-    <h1 className="mt-4 max-w-3xl text-balance font-serif text-5xl font-bold tracking-tight sm:text-6xl">Help us make digital wellbeing feel more human.</h1>
-    <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-300">Serenity AI is an early-stage project. We are not actively hiring right now, but we are always interested in meeting thoughtful builders who care about responsible technology.</p>
+  <div className="guide-reading">
+    <GuideHeading label="Careers" title="Help us make digital wellbeing feel more human." description="Serenity AI is a student project and is not currently hiring. If you build tools for wellbeing, we would still like to hear from you." />
     <div className="mt-12 grid gap-5 md:grid-cols-2">
       <div className="rounded-[1.75rem] bg-[#dff0e8] p-7 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-50">
         <HeartHandshake className="h-7 w-7" /><h2 className="mt-8 font-serif text-2xl font-bold">What we value</h2><p className="mt-3 leading-7 opacity-75">Empathy in the details, honest communication, responsible AI, and the patience to build things well.</p>

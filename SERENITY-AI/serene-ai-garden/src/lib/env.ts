@@ -14,11 +14,16 @@ function isPlaceholder(value: string): boolean {
   return placeholders.some((p) => value.includes(p));
 }
 
+function isHttpUrl(value: string) {
+  try { return ['https:', 'http:'].includes(new URL(value).protocol); }
+  catch { return false; }
+}
+
 export function validateEnv(): string[] {
   const missing: string[] = [];
 
   for (const [key, value] of Object.entries(publicEnvVars)) {
-    if (!value || isPlaceholder(value)) {
+    if (!value?.trim() || isPlaceholder(value) || (key === 'VITE_SUPABASE_URL' && !isHttpUrl(value))) {
       missing.push(key);
     }
   }
@@ -28,6 +33,6 @@ export function validateEnv(): string[] {
 
 export function getEnvWarnings(): string[] {
   return validateEnv().map(
-    (key) => `${key} is missing or still set to a placeholder value`
+    (key) => `${key} is missing or invalid`
   );
 }

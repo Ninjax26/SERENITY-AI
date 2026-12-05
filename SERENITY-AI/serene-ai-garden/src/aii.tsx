@@ -20,9 +20,13 @@ async function requestAI<T>(body: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    throw new Error(response.status === 503
-      ? "The AI service is temporarily unavailable. Please try again shortly."
-      : "The AI service could not complete your request.");
+    const messages: Record<number, string> = {
+      400: 'Shorten your message and try again.', 401: 'Sign in again to continue.',
+      429: 'You have reached the minute limit. Retry in one minute.',
+      502: 'The AI provider could not reply. Try again shortly.',
+      503: 'The AI service is temporarily unavailable. Try again shortly.',
+    };
+    throw new Error(messages[response.status] ?? 'The connection failed. Please try again.');
   }
   return response.json() as Promise<T>;
 }

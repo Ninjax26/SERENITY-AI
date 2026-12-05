@@ -4,18 +4,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Play, Pause, RotateCcw, Wind, Brain, Music, Timer, Heart } from 'lucide-react';
 import { motion } from "framer-motion";
-import WordleClone from './serenity-game/src/SERENITY-AI/WordleClone';
-import TypeRacer from './serenity-game/src/SERENITY-AI/TypeRacer';
-import AbsurdTrolleyProblems from './serenity-game/src/SERENITY-AI/AbsurdTrolleyProblems';
-import MemoryGame from './serenity-game/src/SERENITY-AI/MemoryGame';
-import DrawPerfectCircle from './serenity-game/src/SERENITY-AI/DrawPerfectCircle';
-import ClickTheColor from './serenity-game/src/SERENITY-AI/ClickTheColor';
-import EndlessHorse from './serenity-game/src/SERENITY-AI/EndlessHorse';
-import ColorBlindTest from './serenity-game/src/SERENITY-AI/ColorBlindTest';
-import AmITheAsshole from './serenity-game/src/SERENITY-AI/AmITheAsshole';
-import SpendBillGatesMoney from './serenity-game/src/SERENITY-AI/SpendBillGatesMoney';
-import PasswordGame from './serenity-game/src/SERENITY-AI/PasswordGame';
-import LifeStats from './serenity-game/src/SERENITY-AI/LifeStats';
+import { breathingPosition } from '@/lib/breathing';
+const WordleClone = React.lazy(() => import('./serenity-game/src/SERENITY-AI/WordleClone'));
+const TypeRacer = React.lazy(() => import('./serenity-game/src/SERENITY-AI/TypeRacer'));
+const AbsurdTrolleyProblems = React.lazy(() => import('./serenity-game/src/SERENITY-AI/AbsurdTrolleyProblems'));
+const MemoryGame = React.lazy(() => import('./serenity-game/src/SERENITY-AI/MemoryGame'));
+const DrawPerfectCircle = React.lazy(() => import('./serenity-game/src/SERENITY-AI/DrawPerfectCircle'));
+const ClickTheColor = React.lazy(() => import('./serenity-game/src/SERENITY-AI/ClickTheColor'));
+const EndlessHorse = React.lazy(() => import('./serenity-game/src/SERENITY-AI/EndlessHorse'));
+const ColorBlindTest = React.lazy(() => import('./serenity-game/src/SERENITY-AI/ColorBlindTest'));
+const AmITheAsshole = React.lazy(() => import('./serenity-game/src/SERENITY-AI/AmITheAsshole'));
+const SpendBillGatesMoney = React.lazy(() => import('./serenity-game/src/SERENITY-AI/SpendBillGatesMoney'));
+const PasswordGame = React.lazy(() => import('./serenity-game/src/SERENITY-AI/PasswordGame'));
+const LifeStats = React.lazy(() => import('./serenity-game/src/SERENITY-AI/LifeStats'));
 import { Progress } from "@/components/ui/progress";
 
 interface MeditationTechnique {
@@ -170,7 +171,7 @@ const MindfulnessInterface = () => {
         "Exhale completely through your mouth for 8 counts",
         "Repeat the cycle 4 times",
       ],
-      duration: 240,
+      duration: 76,
       inhaleTime: 4,
       holdTime: 7,
       exhaleTime: 8,
@@ -189,6 +190,7 @@ const MindfulnessInterface = () => {
         "Repeat for 5-10 minutes",
       ],
       duration: 320,
+      restTime: 4,
       inhaleTime: 4,
       holdTime: 4,
       exhaleTime: 4,
@@ -712,65 +714,26 @@ const MindfulnessInterface = () => {
   // Add pause state
   const [breathingIsPaused, setBreathingIsPaused] = useState(false);
 
-  // Move breathingIntervalRef outside the effect
-  const breathingIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
-
-  // Add refs for phase and phaseTime
-  const breathingPhaseRef = React.useRef(breathingPhase);
-  const breathingPhaseTimeRef = React.useRef(breathingPhaseTime);
-
-  // Keep refs in sync with state
-  useEffect(() => { breathingPhaseRef.current = breathingPhase; }, [breathingPhase]);
-  useEffect(() => { breathingPhaseTimeRef.current = breathingPhaseTime; }, [breathingPhaseTime]);
-
-  // Update timer effect to NOT depend on breathingPhase
+  const remainingRef = React.useRef(0);
   useEffect(() => {
-    if (!isTimerActive || breathingIsPaused || !selectedExercise) return;
-    if (breathingIntervalRef.current) clearInterval(breathingIntervalRef.current);
-    breathingIntervalRef.current = setInterval(() => {
-      setBreathingTimeLeft(prev => {
-        if (prev <= 1) {
-          setIsTimerActive(false);
-          clearInterval(breathingIntervalRef.current);
-          return selectedExercise.duration;
-        }
-        return prev - 1;
-      });
-      setBreathingPhaseTime(prev => {
-        if (prev <= 1) {
-          let nextPhase = 'inhale';
-          let nextPhaseTime = selectedExercise.inhaleTime;
-          // Use refs for latest phase
-          const phase = breathingPhaseRef.current;
-          if (phase === 'inhale') {
-            if (typeof selectedExercise.holdTime === 'number' && selectedExercise.holdTime > 0) {
-              nextPhase = 'hold';
-              nextPhaseTime = selectedExercise.holdTime;
-            } else {
-              nextPhase = 'exhale';
-              nextPhaseTime = selectedExercise.exhaleTime;
-            }
-          } else if (phase === 'hold') {
-            nextPhase = 'exhale';
-            nextPhaseTime = selectedExercise.exhaleTime;
-          } else if (phase === 'exhale') {
-            nextPhase = 'inhale';
-            nextPhaseTime = selectedExercise.inhaleTime;
-          }
-          setBreathingPhase(nextPhase);
-          setBreathingPhaseTime(nextPhaseTime);
-          return nextPhaseTime;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => {
-      if (breathingIntervalRef.current) clearInterval(breathingIntervalRef.current);
+    if (!selectedExercise || !isTimerActive || breathingIsPaused) return;
+    const end = performance.now() + remainingRef.current * 1000;
+    const update = () => {
+      const left = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+      remainingRef.current = left;
+      setBreathingTimeLeft(left);
+      const position = breathingPosition(selectedExercise, selectedExercise.duration - left);
+      setBreathingPhase(position.phase);
+      setBreathingPhaseTime(position.remaining);
+      if (!left) setIsTimerActive(false);
     };
+    const timer = window.setInterval(update, 200);
+    return () => window.clearInterval(timer);
   }, [isTimerActive, breathingIsPaused, selectedExercise]);
 
-  // When selecting a new exercise, initialize timer state and unpause
+  // Start each selected exercise at the first inhale.
   const handleSelectExercise = (exercise) => {
+    remainingRef.current = exercise.duration;
     setSelectedExercise(exercise);
     setBreathingTimeLeft(exercise.duration);
     setBreathingPhase('inhale');
@@ -780,9 +743,9 @@ const MindfulnessInterface = () => {
   };
 
   return (
-    <div className="min-h-screen min-w-0 bg-[#f5f8f6] p-3 sm:p-6 space-y-6 dark:bg-slate-950">
+    <div className="min-h-screen min-w-0 guide-canvas p-3 sm:p-6 space-y-6 ">
       <div className="max-w-7xl min-w-0 mx-auto">
-        <div className="mb-8 rounded-[2rem] bg-[#173f36] px-5 py-8 text-white sm:px-8">
+        <div className="mb-8 rounded-[2rem] guide-banner px-5 py-8 text-white sm:px-8">
           <p className="text-xs font-bold uppercase tracking-[0.17em] text-emerald-200">Mindfulness center</p>
           <div className="mt-3 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div><h1 className="font-serif text-4xl font-bold tracking-tight sm:text-5xl">What would help right now?</h1><p className="mt-3 max-w-2xl text-emerald-50/70">Choose a short practice, settle into a meditation, or reset your attention with sound and play.</p></div>
@@ -908,6 +871,7 @@ const MindfulnessInterface = () => {
                               else if (breathingPhase === "hold") stepIndex = 2;
                               else if (breathingPhase === "exhale") stepIndex = 3;
                             } else if (selectedExercise.title.includes("Box")) {
+                              if (breathingPhase === "rest") stepIndex = 4;
                               if (breathingPhase === "inhale") stepIndex = 1;
                               else if (breathingPhase === "hold") stepIndex = 2;
                               else if (breathingPhase === "exhale") stepIndex = 3;
@@ -943,6 +907,7 @@ const MindfulnessInterface = () => {
                           <button
                             onClick={() => {
                               if (!isTimerActive) {
+                                if (!remainingRef.current) { handleSelectExercise(selectedExercise); }
                                 setIsTimerActive(true);
                                 setBreathingIsPaused(false);
                               } else {
@@ -955,7 +920,7 @@ const MindfulnessInterface = () => {
                                 : "bg-gradient-to-r from-green-400 to-blue-500 hover:from-green-500 hover:to-blue-600 text-white"
                             }`}
                           >
-                            {!isTimerActive ? "Start Exercise" : (breathingIsPaused ? "Resume" : "Pause")}
+                            {!isTimerActive ? (breathingTimeLeft ? "Start Exercise" : "Completed · Start again") : (breathingIsPaused ? "Resume" : "Pause")}
                           </button>
                           <button
                             onClick={() => {
@@ -964,7 +929,7 @@ const MindfulnessInterface = () => {
                               setBreathingPhaseTime(selectedExercise.inhaleTime);
                               setIsTimerActive(false);
                               setBreathingIsPaused(false);
-                              if (breathingIntervalRef.current) clearInterval(breathingIntervalRef.current);
+                              remainingRef.current = selectedExercise.duration;
                             }}
                             className="w-full py-3 rounded-lg font-medium transition-all bg-red-500 hover:bg-red-600 text-white"
                           >
@@ -1337,12 +1302,14 @@ const MindfulnessInterface = () => {
                   </div>
                   {/* Play/Pause Button */}
                   <button
+                    aria-label={`${playingIndex === index ? 'Pause' : 'Play'} ${track.name}`}
                     onClick={() => handlePlayPause(index)}
                     className={`w-10 h-10 flex items-center justify-center rounded-full border border-gray-200 dark:border-gray-700 hover:border-serenity-400 transition-colors bg-white dark:bg-gray-800 focus:outline-none`}
                   >
                     {playingIndex === index ? <Pause className="w-5 h-5 text-serenity-500" /> : <Play className="w-5 h-5 text-serenity-500" />}
                   </button>
                   <audio
+                    preload="none"
                     src={import.meta.env.BASE_URL + "Sounds/" + track.file}
                     ref={el => (audioRefs.current[index] = el)}
                     onEnded={() => setPlayingIndex(null)}
@@ -1384,7 +1351,9 @@ const MindfulnessInterface = () => {
                       <div
                         className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl flex justify-center items-center"
                       >
-                        {React.createElement(gamesList.find(g => g.name === selectedGame)!.component)}
+                        <React.Suspense fallback={<p role="status">Opening game...</p>}>
+                          {React.createElement(gamesList.find(g => g.name === selectedGame)!.component)}
+                        </React.Suspense>
                       </div>
                     </div>
                   </motion.div>

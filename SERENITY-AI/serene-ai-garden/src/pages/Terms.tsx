@@ -1,8 +1,8 @@
-import React from 'react';
+import GuideHeading from '@/components/GuideHeading';
 
 const Terms = () => (
-  <div className="max-w-3xl mx-auto py-12 px-4">
-    <h1 className="text-3xl font-bold mb-6 text-serenity-700">Terms and Conditions</h1>
+  <div className="guide-reading">
+    <GuideHeading label="Reference / Terms" title="Terms and conditions" />
     <p className="mb-4 text-gray-700">
       Welcome to Serenity AI! By accessing or using our website and services, you agree to be bound by the following terms and conditions. Please read them carefully.
     </p>
@@ -37,4 +37,4 @@ const Terms = () => (
   </div>
 );
 
-export default Terms; 
+export default Terms;

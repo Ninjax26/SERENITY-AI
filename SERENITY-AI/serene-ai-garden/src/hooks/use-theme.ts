@@ -14,7 +14,7 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
     } else {
       // System preference
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      setThemeState('system');
+      setThemeState(prefersDark ? 'dark' : 'light');
       setHtmlClass(prefersDark ? 'dark' : 'light');
     }
   }, []);
@@ -41,4 +41,4 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
   }
 
   return [theme, setTheme];
-} 
+}

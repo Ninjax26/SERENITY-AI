@@ -15,27 +15,32 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import Terms from "./pages/Terms";
 import CrisisResources from "./pages/CrisisResources";
 import PublicPageFrame from "./components/PublicPageFrame";
+import PracticeFrame from "./components/PracticeFrame";
+import { paths } from "./lib/destinations";
 
-const AICompanion = lazy(() => import("./pages/AICompanion"));
+const ChatInterface = lazy(() => import("./components/ChatInterface"));
+const Discussion = lazy(() => import("./pages/Discussion"));
 const Community = lazy(() => import("./pages/Community"));
-const MoodTracking = lazy(() => import("./pages/MoodTracking"));
-const SmartJournaling = lazy(() => import("./pages/SmartJournaling"));
+const MoodTracker = lazy(() => import("./components/MoodTracker"));
+const JournalInterface = lazy(() => import("./components/JournalInterface"));
 const WellnessInsights = lazy(() => import("./pages/WellnessInsights"));
-const MindfulnessTools = lazy(() => import("./pages/MindfulnessTools"));
+const Mindfulness = lazy(() => import("./components/Mindfulness"));
 const Index = lazy(() => import("./pages/Index"));
 
 // Page-shaped placeholder: stable layout that matches real pages without
 // implying progress details or shifting content when the route arrives.
 const PageLoader = () => (
-  <div className="mx-auto w-full max-w-7xl animate-pulse px-4 py-10 sm:px-6" aria-hidden="true">
+  <>
+    <div className="mx-auto w-full max-w-7xl motion-safe:animate-pulse px-4 py-10 sm:px-6" aria-hidden="true">
     <div className="h-8 w-56 rounded-lg bg-slate-200 dark:bg-slate-800" />
     <div className="mt-4 h-4 w-80 max-w-full rounded bg-slate-100 dark:bg-slate-800/60" />
     <div className="mt-10 grid gap-6 sm:grid-cols-2">
       <div className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-800/60" />
       <div className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-800/60" />
     </div>
+    </div>
     <span className="sr-only" role="status">Loading…</span>
-  </div>
+  </>
 );
 
 const App = () => (
@@ -50,17 +55,18 @@ const App = () => (
           <Route path="/careers" element={<PublicPageFrame><Careers /></PublicPageFrame>} />
           <Route path="/press" element={<PublicPageFrame><Press /></PublicPageFrame>} />
           <Route path="/blog" element={<PublicPageFrame><Blog /></PublicPageFrame>} />
+          <Route path="/community/:postId" element={<Discussion />} />
           <Route path="/community" element={<Community />} />
           <Route path="/helpcenter" element={<PublicPageFrame><HelpCenter /></PublicPageFrame>} />
           <Route path="/contact" element={<PublicPageFrame><Contact /></PublicPageFrame>} />
           <Route path="/privacypolicy" element={<PublicPageFrame><PrivacyPolicy /></PublicPageFrame>} />
-          <Route path="/moodtracking" element={<MoodTracking />} />
-          <Route path="/smartjournaling" element={<SmartJournaling />} />
+          <Route path={paths.mood} element={<PracticeFrame plate="02" title="Mood tracker"><MoodTracker /></PracticeFrame>} />
+          <Route path={paths.journal} element={<PracticeFrame plate="03" title="Journal"><JournalInterface /></PracticeFrame>} />
           <Route path="/wellnessinsights" element={<WellnessInsights />} />
-          <Route path="/mindfulnesstools" element={<MindfulnessTools />} />
+          <Route path={paths.mindfulness} element={<PracticeFrame plate="04" title="Mindfulness"><Mindfulness /></PracticeFrame>} />
           <Route path="/terms" element={<PublicPageFrame><Terms /></PublicPageFrame>} />
           <Route path="/crisis-resources" element={<PublicPageFrame><CrisisResources /></PublicPageFrame>} />
-          <Route path="/aicompanion" element={<AICompanion />} />
+          <Route path={paths.chat} element={<PracticeFrame plate="01" title="Companion"><ChatInterface /></PracticeFrame>} />
           <Route path="/" element={<Index />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

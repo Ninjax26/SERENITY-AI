@@ -314,8 +314,8 @@ const JournalInterface = () => {
   };
 
   return (
-    <main className="min-h-screen bg-[#f5f3ef] pb-16 text-slate-900 dark:bg-slate-950 dark:text-white">
-      <header className="border-b border-amber-950/10 bg-[#44382f] text-white">
+    <main className="min-h-screen guide-canvas pb-16 text-slate-900  dark:text-white">
+      <header className="border-b border-amber-950/10 guide-banner text-white">
         <div className="mx-auto grid max-w-7xl gap-6 px-4 py-9 sm:px-6 lg:grid-cols-[1fr_auto] lg:items-end lg:px-8"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-200">Private journal</p><h1 className="mt-3 font-serif text-4xl font-bold tracking-tight sm:text-5xl">A page for what is still unfolding.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-white/65 sm:text-base">Write freely, return when you are ready, and let small reflections become a clearer story.</p></div><div className="grid grid-cols-3 gap-2 rounded-2xl bg-white/10 p-2"><div className="px-3 py-2 text-center"><p className="font-serif text-2xl font-bold">{journalEntries.length}</p><p className="text-[10px] uppercase text-white/50">entries</p></div><div className="px-3 py-2 text-center"><p className="font-serif text-2xl font-bold">{journalEntries.reduce((sum, entry) => sum + entry.wordCount, 0)}</p><p className="text-[10px] uppercase text-white/50">words</p></div><div className="px-3 py-2 text-center"><p className="font-serif text-2xl font-bold">{currentStreak}</p><p className="text-[10px] uppercase text-white/50">day streak</p></div></div></div>
       </header>
       <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 lg:px-8">
@@ -439,7 +439,7 @@ const JournalInterface = () => {
                   </CardContent>
                 </Card>
                 {/* Writing Stats */}
-                <Card className="mt-5 rounded-[1.75rem] border-slate-200 bg-[#44382f] text-white shadow-sm animate-fade-in dark:border-slate-800" style={{animationDelay: '0.4s'}}>
+                <Card className="mt-5 rounded-[1.75rem] border-slate-200 guide-banner text-white shadow-sm animate-fade-in dark:border-slate-800" style={{animationDelay: '0.4s'}}>
                   <CardHeader>
                     <CardTitle className="flex items-center space-x-2">
                       <Tag className="w-5 h-5 text-serenity-500" />

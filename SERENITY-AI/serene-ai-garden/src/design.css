@@ -1,0 +1,24 @@
+:root { --guide-paper:#f7f3e9; --guide-ink:#203d32; --guide-line:#c6c8b6; --guide-leaf:#264c3d; --guide-active:#dce9d9; }
+.dark { --guide-paper:#1b2923; --guide-ink:#e6efdd; --guide-line:#475c50; --guide-active:#324d3e; }
+.guide-nav,.guide-canvas { background-color:var(--guide-paper); color:var(--guide-ink); }
+.guide-nav { border-bottom:1px solid var(--guide-line); }
+.guide-mark { display:grid; place-items:center; width:2rem; height:2rem; border:1px solid currentColor; border-radius:50% 45% 50% 32%; font:italic 1.45rem Georgia,serif; }
+.guide-brand { font:600 1.23rem Georgia,serif; letter-spacing:-.045em; }
+.guide-nav-link { display:flex; align-items:center; justify-content:center; gap:.38rem; padding:.62rem .68rem; border-radius:.3rem; font-size:.86rem; font-weight:600; }
+.guide-nav-link:hover,.guide-nav-link[aria-current=page] { background:var(--guide-active); }
+.guide-nav-link[aria-current=page] { box-shadow:inset 0 -2px currentColor; }
+.guide-mobile .guide-nav-link { justify-content:flex-start; }
+.guide-signin { background:var(--guide-ink); color:var(--guide-paper); }
+.guide-signin:hover { background:var(--guide-leaf); color:white; }
+.guide-banner { background:linear-gradient(115deg,#1f4033,#294b40); color:#faf6e9; }
+.guide-banner h1 { font-family:Georgia,serif; letter-spacing:-.04em; }
+.guide-nav :focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.guide-reading { max-width: 64rem; margin: auto; padding: clamp(2rem,6vw,5rem) clamp(1rem,4vw,3rem); }
+.guide-heading { padding-bottom: clamp(1.2rem,3vw,2rem); border-bottom: 1px solid var(--guide-line); margin-bottom: 1.75rem; }
+.guide-kicker { color: var(--guide-ink); font: 600 .72rem/1.6 ui-monospace, monospace; letter-spacing: .13em; text-transform: uppercase; }
+.guide-heading h1 { color: var(--guide-ink); font: 500 clamp(2.5rem,5vw,4.6rem)/1.04 Georgia,serif; letter-spacing: -.055em; margin: .65rem 0; overflow-wrap:anywhere; }
+.guide-description { color: var(--guide-ink); max-width: 54ch; font-size: 1.08rem; line-height: 1.65; }
+.guide-reading > section { padding-bottom: 1.3rem; border-bottom: 1px solid var(--guide-line); }
+.guide-reading > section h2 { font-family: Georgia,serif; }
+.guide-action { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:.55rem 1rem; border-radius:.3rem; background:var(--guide-ink); color:var(--guide-paper); font-weight:600; }
+.circle-toolbar { border-top:1px solid var(--guide-line); padding:.65rem .2rem; font:500 .78rem/1.5 ui-monospace,monospace; display:flex; flex-wrap:wrap; gap:.7rem; justify-content:space-between; }

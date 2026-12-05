@@ -35,7 +35,7 @@ interface JournalRow {
 
 type Range = 7 | 30 | "all";
 
-const DashboardOverview = () => {
+const DashboardOverview = ({ userId }: { userId: string }) => {
   const [moodEntries, setMoodEntries] = useState<MoodRow[]>([]);
   const [journalEntries, setJournalEntries] = useState<JournalRow[]>([]);
   const [chatCount, setChatCount] = useState(0);
@@ -45,41 +45,36 @@ const DashboardOverview = () => {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    let mounted = true;
+    const controller = new AbortController();
+    const { signal } = controller;
 
     const fetchDashboardData = async () => {
       setLoading(true);
       setError(null);
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (!mounted) return;
-      if (userError || !user) {
-        setError("Sign in to view your wellness insights.");
-        setLoading(false);
-        return;
-      }
-
-      const [moodData, journalData, chatData] = await Promise.all([
-        supabase.from("mood_entries").select("id,mood,emoji,note,factors,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(365),
-        supabase.from("journal_entries").select("id,title,content,word_count,sentiment,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(365),
-        supabase.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-      ]);
-      if (!mounted) return;
-
-      const requestError = moodData.error || journalData.error || chatData.error;
-      if (requestError) {
-        console.error("Wellness dashboard query failed", requestError);
-        setError(`Wellness data could not be loaded (${requestError.code || "database error"}). Check your Supabase tables and RLS policies.`);
-      } else {
+      try {
+        const [moodData, journalData, chatData] = await Promise.all([
+          supabase.from("mood_entries").select("id,mood,emoji,note,factors,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(365).abortSignal(signal),
+          supabase.from("journal_entries").select("id,title,content,word_count,sentiment,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(365).abortSignal(signal),
+          supabase.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", userId).abortSignal(signal),
+        ]);
+        if (signal.aborted) return;
+        const requestError = moodData.error || journalData.error || chatData.error;
+        if (requestError) throw requestError;
         setMoodEntries((moodData.data || []) as MoodRow[]);
         setJournalEntries((journalData.data || []) as JournalRow[]);
         setChatCount(chatData.count || 0);
+      } catch (requestError) {
+        if (signal.aborted) return;
+        console.error("Wellness dashboard query failed", requestError);
+        setError("Wellness data couldn't load. Please try again.");
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
-      setLoading(false);
     };
 
-    fetchDashboardData();
-    return () => { mounted = false; };
-  }, [refreshKey]);
+    void fetchDashboardData();
+    return () => controller.abort();
+  }, [userId, refreshKey]);
 
   const cutoff = useMemo(() => {
     if (range === "all") return 0;
@@ -150,8 +145,8 @@ const DashboardOverview = () => {
   ];
 
   return (
-    <main className="min-w-0 bg-[#f5f8f6] pb-16 dark:bg-slate-950">
-      <section className="border-b border-emerald-950/10 bg-[#173f36] text-white">
+    <main className="min-w-0 guide-canvas pb-16 ">
+      <section className="border-b border-emerald-950/10 guide-banner text-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-7 px-4 py-10 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:px-8">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">Wellness insights</p>
@@ -236,7 +231,7 @@ const DashboardOverview = () => {
             ))}</div> : <EmptyChart icon={BookOpen} title="Your journal is waiting" description="A few honest lines are enough to start seeing a writing rhythm." href="/smartjournaling" action="Write an entry" compact />}
           </section>
 
-          <aside className="rounded-3xl bg-[#173f36] p-6 text-white sm:p-7">
+          <aside className="rounded-3xl guide-banner p-6 text-white sm:p-7">
             <CalendarDays className="h-6 w-6 text-emerald-200" />
             <p className="mt-8 text-xs font-bold uppercase tracking-[0.16em] text-emerald-200">A gentle observation</p>
             <h2 className="mt-2 font-serif text-2xl font-bold">Consistency matters more than volume.</h2>

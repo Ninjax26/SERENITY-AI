@@ -51,7 +51,7 @@ const ChatInterface = () => {
   const [isSending, setIsSending] = useState(false);
   const sendInFlight = useRef(false);
   const [user, setUser] = useState<User | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messageListRef = useRef<HTMLDivElement>(null);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -67,7 +67,8 @@ const ChatInterface = () => {
   } | null>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const list = messageListRef.current;
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
 
   useEffect(() => {
@@ -102,7 +103,7 @@ const ChatInterface = () => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, error, isTyping]);
 
   // Voice recognition setup
   useEffect(() => {
@@ -115,7 +116,7 @@ const ChatInterface = () => {
     recognitionRef.current.lang = 'en-US';
     recognitionRef.current.onresult = (event: SpeechRecognitionEvent) => {
       const transcript = event.results[0][0].transcript;
-      setNewMessage(transcript);
+      setNewMessage(transcript.slice(0, 2000));
       setIsListening(false);
     };
     recognitionRef.current.onerror = () => setIsListening(false);
@@ -136,6 +137,7 @@ const ChatInterface = () => {
         contextMessages: turn.contextMessages,
         mood: turn.mood,
       });
+      if (!aiResult.text?.trim()) throw new Error('No reply was returned.');
       const aiMessage: Message = {
         id: (Date.now() + 1).toString(),
         content: aiResult.text,
@@ -163,7 +165,7 @@ const ChatInterface = () => {
       // does not re-send or re-persist the user's message.
       console.error('AI request failed:', err);
       setRetryTurn(turn);
-      setError('The reply could not be generated. Your message is saved — you can retry.');
+      setError((err instanceof Error ? err.message : 'Could not reach the companion.') + ' Your message is saved.');
     } finally {
       setIsTyping(false);
     }
@@ -182,7 +184,7 @@ const ChatInterface = () => {
     try {
       const userMessage: Message = {
         id: Date.now().toString(),
-        content: newMessage,
+        content: newMessage.trim(),
         sender: 'user',
         timestamp: new Date(),
         emotion: classifyMood(newMessage)
@@ -204,7 +206,7 @@ const ChatInterface = () => {
       }
 
       setMessages(prev => [...prev, userMessage]);
-      setNewMessage('');
+      setNewMessage(draft => draft === newMessage ? '' : draft);
 
       // The current message is appended inside getGeminiAIResponse, so only send prior context here.
       await requestReply({
@@ -221,9 +223,22 @@ const ChatInterface = () => {
     }
   };
 
+  const last = messages[messages.length - 1];
+  const unanswered = last?.sender === 'user' && last.content.trim() && last.content.length <= 2000;
   const handleRetry = async () => {
-    if (!retryTurn) return;
-    await requestReply(retryTurn);
+    if (!user || sendInFlight.current || isTyping || !unanswered) return;
+    sendInFlight.current = true;
+    setIsSending(true);
+    try {
+      await requestReply(retryTurn?.content === last.content ? retryTurn : {
+        content: last.content,
+        contextMessages: messages.slice(-7, -1).map(m => ({ role: m.sender, content: m.content.slice(0, 2000) })),
+        mood: last.emotion || 'neutral',
+      });
+    } finally {
+      sendInFlight.current = false;
+      setIsSending(false);
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -384,8 +399,8 @@ const ChatInterface = () => {
   ];
 
   return (
-    <main className="min-h-screen bg-[#f3f7f5] pb-14 text-foreground dark:bg-slate-950">
-      <header className="border-b border-emerald-950/10 bg-[#173f36] text-white">
+    <main className="min-h-screen guide-canvas pb-14 text-foreground ">
+      <header className="border-b border-emerald-950/10 guide-banner text-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-10 lg:flex-row lg:items-end lg:justify-between">
           <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">AI companion</p><h1 className="mt-3 font-serif text-4xl font-bold tracking-tight sm:text-5xl">A calm place to talk things through.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-emerald-50/70 sm:text-base">Share what is on your mind. Serenity responds with reflection and general support, not diagnosis.</p></div>
           <div className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3"><span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-emerald-300/20"><Bot className="h-5 w-5 text-emerald-200" /><span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#285047] bg-emerald-300" /></span><div><p className="text-sm font-bold">Serenity is ready</p><p className="text-xs text-white/55">{messages.length} messages in this conversation</p></div></div>
@@ -396,16 +411,6 @@ const ChatInterface = () => {
         {loginWarning && (
           <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
             {loginWarning}
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 rounded border border-red-300 bg-red-100 p-3 text-sm text-red-800">
-            <span className="min-w-0 flex-1">{error}</span>
-            {retryTurn && (
-              <Button size="sm" variant="outline" onClick={handleRetry} disabled={isTyping}>
-                Retry
-              </Button>
-            )}
           </div>
         )}
         {crisisNotice && (
@@ -439,7 +444,7 @@ const ChatInterface = () => {
 
           <CardContent className="p-0">
             {/* Messages */}
-            <div className="h-[52vh] min-h-96 overflow-y-auto bg-[radial-gradient(circle_at_50%_0%,rgba(209,238,226,.42),transparent_45%)] p-4 space-y-5 sm:p-7 dark:bg-none">
+            <div ref={messageListRef} className="h-[52vh] min-h-96 overflow-y-auto bg-[radial-gradient(circle_at_50%_0%,rgba(209,238,226,.42),transparent_45%)] p-4 space-y-5 sm:p-7 dark:bg-none">
               {messages.map((message) => (
                 <div
                   key={message.id}
@@ -466,14 +471,20 @@ const ChatInterface = () => {
                 <div className="flex justify-start animate-fade-in">
                   <div className="bg-gray-100 border border-gray-200 px-4 py-3 rounded-2xl">
                     <div className="flex space-x-1">
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full motion-safe:animate-pulse"></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full motion-safe:animate-pulse" style={{animationDelay: '0.1s'}}></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full motion-safe:animate-pulse" style={{animationDelay: '0.2s'}}></div>
                     </div>
                   </div>
                 </div>
               )}
-              <div ref={messagesEndRef} />
+              {!isTyping && (error || (user && unanswered && !isSending)) && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                  <p role="status">{error || 'Your last message has no saved reply.'}</p>
+                  {user && unanswered && <Button type="button" size="sm" variant="outline"
+                    className="mt-2 text-foreground" disabled={isSending} onClick={handleRetry}>Get a reply</Button>}
+                </div>
+              )}
             </div>
 
             {/* Quick Replies */}
@@ -535,7 +546,7 @@ const ChatInterface = () => {
                   onChange={(e) => setNewMessage(e.target.value)}
                   onKeyDown={handleKeyPress}
                   placeholder="Share what's on your mind..."
-                  maxLength={4000}
+                  maxLength={2000}
                   className="min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
                 />
                 <Button

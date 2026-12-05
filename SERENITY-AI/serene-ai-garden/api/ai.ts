@@ -4,7 +4,7 @@ import {
   type GenerateContentRequest,
 } from "@google/generative-ai";
 import { createClient } from "@supabase/supabase-js";
-import { CRISIS_RESPONSE, needsImmediateSupport } from "../src/lib/crisisSupport.ts";
+import { CRISIS_RESPONSE, needsImmediateSupport } from "../src/lib/crisisSupport.mjs";
 
 const PRIMARY_MODEL = "gemini-3.5-flash";
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
@@ -122,13 +122,19 @@ export function createDeps(): AIDeps {
           auth: { autoRefreshToken: false, persistSession: false },
           global: { headers: { Authorization: `Bearer ${token}` } },
         });
-        const { data, error } = await supabase.rpc("consume_model_quota", {
+        const { data, error, status } = await supabase.rpc("consume_model_quota", {
           p_limit: rateLimit,
           p_window_seconds: RATE_LIMIT_WINDOW_SECONDS,
         });
-        if (error) return { ok: false, reason: "unavailable" };
+        if (error) {
+          // Raw database messages may contain row values; log only machine codes.
+          const code = /^(?:PGRST\d{3}|[0-9A-Z]{5})$/.test(error.code ?? "") ? error.code : "unknown";
+          console.warn(JSON.stringify({ event: "quota-rpc", status, code }));
+          return { ok: false, reason: "unavailable" };
+        }
         return data === true ? { ok: true } : { ok: false, reason: "quota" };
       } catch {
+        console.warn(JSON.stringify({ event: "quota-rpc", status: 0, code: "transport" }));
         return { ok: false, reason: "unavailable" };
       }
     },

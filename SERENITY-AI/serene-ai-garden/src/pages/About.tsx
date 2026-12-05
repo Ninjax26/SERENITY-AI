@@ -1,4 +1,4 @@
-import React from 'react';
+import GuideHeading from '@/components/GuideHeading';
 
 const founders = [
   {
@@ -21,8 +21,8 @@ const iconClass =
   'w-6 h-6 inline-block align-middle transition-transform duration-150 hover:scale-110 hover:text-blue-600';
 
 const About = () => (
-  <div className="max-w-3xl mx-auto py-12 px-4">
-    <h1 className="text-3xl font-bold mb-4">About Us</h1>
+  <div className="guide-reading">
+    <GuideHeading label="The project" title="Meet the people behind Serenity." />
     <p className="text-gray-700 mb-6">
       Serenity AI is dedicated to supporting your mental wellness journey with innovative tools for mood tracking, journaling, AI chat, and community support.
     </p>
@@ -32,7 +32,7 @@ const About = () => (
         <div key={founder.name} className="bg-white/70 rounded-xl shadow p-6 flex flex-col sm:flex-row items-center gap-4">
           <div className="flex-1">
             <h3 className="text-xl font-bold mb-1">{founder.name}</h3>
-            <p className="text-blue-700 font-medium mb-1">{founder.role}</p>
+            <p className="text-emerald-800 dark:text-emerald-300 font-medium mb-1">{founder.role}</p>
             <p className="text-gray-600 mb-2">{founder.bio}</p>
             <div className="flex gap-4 mt-2">
               <a
@@ -54,7 +54,7 @@ const About = () => (
                 rel="noopener noreferrer"
                 aria-label={`LinkedIn profile of ${founder.name}`}
                 title="LinkedIn"
-                className="hover:text-blue-700"
+                className="hover:text-emerald-800 dark:text-emerald-300"
               >
                 {/* LinkedIn SVG */}
                 <svg className={iconClass} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -69,4 +69,4 @@ const About = () => (
   </div>
 );
 
-export default About; 
+export default About;

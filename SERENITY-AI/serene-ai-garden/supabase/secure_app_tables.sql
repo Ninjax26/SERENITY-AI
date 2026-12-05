@@ -71,7 +71,9 @@ declare
   hits integer;
   window_start timestamptz;
 begin
-  if auth.uid() is null or p_limit is null or p_limit < 1 or p_window_seconds is null or p_window_seconds < 1 then
+  -- Match the API's fixed one-minute window. Callers must not shorten history retention.
+  if auth.uid() is null or p_limit is null or p_limit not between 1 and 1000
+     or p_window_seconds is distinct from 60 then
     return false;
   end if;
   window_start := now() - make_interval(secs => p_window_seconds);

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAuthUser } from "@/hooks/use-auth-user";
 import {
   ArrowUp,
   ChevronDown,
@@ -13,6 +14,8 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { Link } from 'react-router-dom';
+import ThreadReplies from '@/components/ThreadReplies';
 import Navigation from "../components/Navigation";
 import { supabase } from "../supabaseClient";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -29,7 +32,7 @@ interface Post {
   author: string;
   created_at: string;
   updated_at: string;
-  vote_count: number;
+  vote_count?: number;
 }
 
 type SortMode = "hot" | "new";
@@ -43,116 +46,93 @@ const formatRelativeTime = (date: string) => {
   return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 };
 
-const getInitials = (name: string) =>
-  name
+const getInitials = (name: string | null) =>
+  (name || "Community member")
     .split(" ")
     .map((word) => word[0])
     .join("")
     .slice(0, 2)
     .toUpperCase() || "SA";
 
-const CommunityForum = () => {
+const CommunityForum = ({ user }: { user: User | null | undefined }) => {
   const [posts, setPosts] = useState<Post[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [feedError, setFeedError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [feedVersion, setFeedVersion] = useState(0);
+  const authLoading = user === undefined;
+  const userId = user?.id ?? null;
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [posting, setPosting] = useState(false);
   const [votingPostId, setVotingPostId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortMode, setSortMode] = useState<SortMode>("hot");
-  const [userId, setUserId] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>("new");
+  const [openThread, setOpenThread] = useState<string | null>(null);
+  const hasTotals = posts.some(post => typeof post.vote_count === "number");
   const [postVotes, setPostVotes] = useState<Record<string, number>>({});
-  const [userVoted, setUserVoted] = useState<Record<string, boolean>>({});
+  const [userVoted, setUserVoted] = useState<Record<string, boolean> | null>(null);
   const { toast } = useToast();
 
-  const fetchPosts = useCallback(async (currentUserId: string | null) => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const { data: postsData, error: postsError } = await supabase
-        .from("posts")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(50);
-
-      if (postsError) throw postsError;
-      const nextPosts = (postsData || []) as Post[];
-      setPosts(nextPosts);
-      setPostVotes(Object.fromEntries(nextPosts.map((post) => [post.id, post.vote_count || 0])));
-
-      if (!nextPosts.length) {
-        setUserVoted({});
-        return;
-      }
-
-      if (!currentUserId) {
-        setUserVoted({});
-        return;
-      }
-
-      const postIds = nextPosts.map((post) => post.id);
-      const { data: votes, error: votesError } = await supabase
-        .from("post_votes")
-        .select("post_id")
-        .eq("user_id", currentUserId)
-        .in("post_id", postIds);
-
-      if (votesError) {
-        console.error("Posts loaded, but votes could not be loaded", votesError);
-        setUserVoted({});
-        return;
-      }
-
-      const voted: Record<string, boolean> = {};
-      (votes as { post_id: string }[] | null)?.forEach((vote) => {
-        voted[vote.post_id] = true;
-      });
-      setUserVoted(voted);
-    } catch (fetchError) {
-      console.error("Failed to load community posts", fetchError);
-      setError("We couldn't load community posts. Check the Supabase posts table and its access policies.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    let mounted = true;
+    if (authLoading) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setIsLoading(true);
+    setFeedError(false);
+    setUserVoted(null);
 
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!mounted) return;
-      const currentUser = data.session?.user ?? null;
-      setUser(currentUser);
-      setUserId(currentUser?.id ?? null);
-      setAuthLoading(false);
-      if (sessionError) console.error("Could not restore the auth session", sessionError);
-      fetchPosts(currentUser?.id ?? null);
-    }).catch((sessionError) => {
-      if (!mounted) return;
-      console.error("Could not restore the auth session", sessionError);
-      setAuthLoading(false);
-      fetchPosts(null);
-    });
+    async function fetchPosts() {
+      try {
+        const { data: postsData, error: postsError } = await supabase
+          .from("posts")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(50)
+          .abortSignal(signal);
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-      setUserId(currentUser?.id ?? null);
-      setAuthLoading(false);
-      fetchPosts(currentUser?.id ?? null);
-    });
+        if (signal.aborted) return;
+        if (postsError) throw postsError;
+        const nextPosts = (postsData || []) as Post[];
+        setPosts(nextPosts);
+        setPostVotes(Object.fromEntries(nextPosts.map((post) => [post.id, post.vote_count || 0])));
 
-    return () => {
-      mounted = false;
-      authListener.subscription.unsubscribe();
-    };
-  }, [fetchPosts]);
+        if (!nextPosts.length || !userId) {
+          setUserVoted({});
+          return;
+        }
+
+        const postIds = nextPosts.map((post) => post.id);
+        const { data: votes, error: votesError } = await supabase
+          .from("post_votes")
+          .select("post_id")
+          .eq("user_id", userId)
+          .in("post_id", postIds)
+          .abortSignal(signal);
+
+        if (signal.aborted) return;
+        if (votesError) {
+          console.error("Posts loaded, but votes could not be loaded", votesError);
+          return;
+        }
+
+        const voted: Record<string, boolean> = {};
+        (votes as { post_id: string }[] | null)?.forEach((vote) => {
+          voted[vote.post_id] = true;
+        });
+        setUserVoted(voted);
+      } catch (fetchError) {
+        if (signal.aborted) return;
+        console.error("Failed to load community posts", fetchError);
+        setFeedError(true);
+      } finally {
+        if (!signal.aborted) setIsLoading(false);
+      }
+    }
+    void fetchPosts();
+    return () => controller.abort();
+  }, [authLoading, userId, feedVersion]);
 
   const visiblePosts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -170,6 +150,13 @@ const CommunityForum = () => {
       return voteDifference || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
   }, [postVotes, posts, searchQuery, sortMode]);
+
+  const startDiscussion = async () => {
+    if (authLoading) return;
+    if (userId) { setIsComposerOpen(true); return; }
+    const {error} = await supabase.auth.signInWithOAuth({provider:'google', options:{redirectTo:window.location.origin+'/community'}});
+    if (error) setError('Could not start Google sign-in. Please try again.');
+  };
 
   const handlePost = async () => {
     if (!userId) {
@@ -198,7 +185,7 @@ const CommunityForum = () => {
       setContent("");
       setIsComposerOpen(false);
       setSortMode("new");
-      await fetchPosts(userId);
+      setFeedVersion(version => version + 1);
       toast({ title: "Discussion posted", description: "Your post is now live in the community." });
     } catch (postError) {
       console.error("Failed to create community post", postError);
@@ -214,6 +201,7 @@ const CommunityForum = () => {
       return;
     }
 
+    if (!userVoted || votingPostId) return;
     const wasVoted = Boolean(userVoted[postId]);
     setVotingPostId(postId);
     setUserVoted((current) => ({ ...current, [postId]: !wasVoted }));
@@ -222,30 +210,31 @@ const CommunityForum = () => {
       [postId]: Math.max(0, (current[postId] || 0) + (wasVoted ? -1 : 1)),
     }));
 
-    const request = wasVoted
-      ? supabase.from("post_votes").delete().eq("post_id", postId).eq("user_id", userId)
-      : supabase.from("post_votes").insert({ post_id: postId, user_id: userId });
-    const { error: voteError } = await request;
-
-    if (voteError) {
+    try {
+      const { error: voteError } = await (wasVoted
+        ? supabase.from("post_votes").delete().eq("post_id", postId).eq("user_id", userId)
+        : supabase.from("post_votes").insert({ post_id: postId, user_id: userId }));
+      if (voteError) throw voteError;
+    } catch {
       setUserVoted((current) => ({ ...current, [postId]: wasVoted }));
       setPostVotes((current) => ({
         ...current,
         [postId]: Math.max(0, (current[postId] || 0) + (wasVoted ? 1 : -1)),
       }));
       toast({ title: "Vote not saved", description: "Please try again in a moment.", variant: "destructive" });
+    } finally {
+      setVotingPostId(null);
     }
-    setVotingPostId(null);
   };
 
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
   const displayName = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || "Member";
 
   return (
-    <div className="min-h-screen bg-[#f4f7f5] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen guide-canvas text-slate-900  dark:text-slate-100">
       <Navigation />
 
-      <header className="relative overflow-hidden border-b border-emerald-950/10 bg-[#173f36] text-white">
+      <header className="relative overflow-hidden border-b border-emerald-950/10 guide-banner text-white">
         <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_15%_20%,#8fe3bf_0,transparent_28%),radial-gradient(circle_at_85%_10%,#75bff2_0,transparent_26%)]" />
         <div className="relative mx-auto flex max-w-6xl items-end gap-5 px-4 py-8 sm:px-6 sm:py-10">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/15 shadow-xl backdrop-blur sm:h-20 sm:w-20">
@@ -277,13 +266,13 @@ const CommunityForum = () => {
                 </Avatar>
                 <button
                   type="button"
-                  onClick={() => setIsComposerOpen(true)}
+                  disabled={authLoading} onClick={startDiscussion}
                   className="flex h-10 flex-1 items-center rounded-full border border-slate-200 bg-slate-50 px-4 text-left text-sm text-slate-500 transition hover:border-emerald-400 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:border-emerald-600"
                 >
                   {userId ? "Share something with the community..." : "Sign in to start a discussion"}
                 </button>
                 <Button
-                  onClick={() => setIsComposerOpen(true)}
+                  disabled={authLoading} onClick={startDiscussion}
                   className="hidden rounded-full bg-emerald-700 px-5 hover:bg-emerald-800 sm:inline-flex"
                 >
                   <PenLine className="mr-2 h-4 w-4" /> Post
@@ -338,10 +327,10 @@ const CommunityForum = () => {
               <div className="flex gap-1">
                 <button
                   type="button"
-                  onClick={() => setSortMode("hot")}
+                  disabled={!hasTotals} title={!hasTotals ? "Vote totals are not available yet" : "Most upvoted"} onClick={() => setSortMode("hot")}
                   className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition ${sortMode === "hot" ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
                 >
-                  <Flame className="h-4 w-4" /> Hot
+                  <Flame className="h-4 w-4" /> Top
                 </button>
                 <button
                   type="button"
@@ -356,19 +345,30 @@ const CommunityForum = () => {
                 <Input
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search discussions"
+                  aria-label="Search the latest 50 discussions" placeholder="Search recent discussions"
                   className="h-9 border-0 bg-slate-100 pl-9 shadow-none focus-visible:ring-1 dark:bg-slate-800"
                 />
               </div>
             </div>
 
+            {!isLoading && !feedError && userId && !userVoted && <div className="circle-toolbar" role="status">
+              <span>Your votes couldn't load. You can still read discussions.</span>
+              <button className="font-semibold underline" onClick={() => setFeedVersion(version => version + 1)}>Retry loading votes</button>
+            </div>}
+            {!isLoading && !feedError && <div className="circle-toolbar" aria-live="polite">
+              <span>{searchQuery.trim() ? `${visiblePosts.length} of ${posts.length} recent discussions match` : `Latest discussions · ${posts.length} loaded`}</span>
+              {searchQuery && <button className="font-semibold underline" onClick={() => setSearchQuery('')}>Clear search</button>}
+            </div>}
             {isLoading ? (
               <div className="space-y-3" aria-label="Loading discussions">
                 {[0, 1, 2].map((item) => (
                   <div key={item} className="h-44 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
                 ))}
               </div>
-            ) : visiblePosts.length === 0 ? (
+            ) : feedError ? <div role="status" className="circle-toolbar">
+              <span>Discussions couldn't load.</span>
+              <button className="font-semibold underline" onClick={() => setFeedVersion(version => version + 1)}>Reload discussions</button>
+            </div> : visiblePosts.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900">
                 <MessageSquareText className="mx-auto h-10 w-10 text-emerald-600" />
                 <h2 className="mt-4 text-lg font-bold">{searchQuery ? "No matching discussions" : "Be the first to post"}</h2>
@@ -379,7 +379,7 @@ const CommunityForum = () => {
             ) : (
               <div className="space-y-3">
                 {visiblePosts.map((post) => {
-                  const voted = Boolean(userVoted[post.id]);
+                  const voted = Boolean(userVoted?.[post.id]);
                   return (
                     <article key={post.id} className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
                       <div className="grid grid-cols-[48px_minmax(0,1fr)] sm:grid-cols-[58px_minmax(0,1fr)]">
@@ -387,14 +387,14 @@ const CommunityForum = () => {
                           <button
                             type="button"
                             onClick={() => handleVote(post.id)}
-                            disabled={votingPostId === post.id}
+                            disabled={Boolean(votingPostId || (userId && !userVoted))}
                             aria-label={voted ? "Remove upvote" : "Upvote post"}
                             className={`rounded-md p-1.5 transition ${voted ? "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300" : "text-emerald-900 hover:bg-orange-50 hover:text-orange-700 dark:text-emerald-200 dark:hover:bg-orange-950/40"}`}
                           >
                             <ArrowUp className="h-5 w-5" strokeWidth={voted ? 3 : 2} />
                           </button>
                           <span className={`mt-1 text-sm font-extrabold ${voted ? "text-orange-600" : "text-slate-700 dark:text-slate-200"}`}>
-                            {postVotes[post.id] || 0}
+                            {typeof post.vote_count === 'number' ? postVotes[post.id] ?? 0 : voted ? 'Voted' : 'Vote'}
                           </span>
                         </div>
 
@@ -403,16 +403,17 @@ const CommunityForum = () => {
                             <Avatar className="h-6 w-6">
                               <AvatarFallback className="bg-emerald-100 text-[9px] font-extrabold text-emerald-800">{getInitials(post.author)}</AvatarFallback>
                             </Avatar>
-                            <span className="truncate font-semibold text-slate-700 dark:text-slate-300">{post.author}</span>
+                            <span className="truncate font-semibold text-slate-700 dark:text-slate-300">{post.author || 'Community member'}</span>
                             <span aria-hidden="true">•</span>
                             <time dateTime={post.created_at}>{formatRelativeTime(post.created_at)}</time>
                           </div>
-                          <h2 className="mt-3 break-words text-lg font-bold leading-snug tracking-tight text-slate-900 dark:text-white sm:text-xl">{post.title}</h2>
+                          <h2 className="mt-3 break-words text-lg font-bold leading-snug tracking-tight text-slate-900 dark:text-white sm:text-xl"><Link className="hover:underline underline-offset-4" to={`/community/${post.id}`}>{post.title}</Link></h2>
                           <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-[15px]">{post.content}</p>
                           <div className="mt-4 flex items-center gap-3 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-500 dark:border-slate-800">
-                            <span className="inline-flex items-center gap-1.5"><MessageSquareText className="h-4 w-4" /> Discussion</span>
-                            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Support</span>
+                            <button type="button" aria-expanded={openThread === post.id} onClick={() => setOpenThread(id => id === post.id ? null : post.id)} className="inline-flex items-center gap-1.5 py-1 underline-offset-2 hover:underline"><MessageSquareText className="h-4 w-4" /> {openThread === post.id ? "Hide replies" : "View replies"}</button>
+                            <Link to={`/community/${post.id}`} className="ml-auto font-semibold underline underline-offset-4">Open thread</Link>
                           </div>
+                          {openThread === post.id && <ThreadReplies key={userId ?? 'guest'} postId={post.id} userId={userId} />}
                         </div>
                       </div>
                     </article>
@@ -442,7 +443,7 @@ const CommunityForum = () => {
                     <p className="text-xs text-slate-500">community</p>
                   </div>
                 </div>
-                <Button onClick={() => setIsComposerOpen(true)} className="mt-4 w-full rounded-full bg-emerald-700 hover:bg-emerald-800">
+                <Button disabled={authLoading} onClick={startDiscussion} className="mt-4 w-full rounded-full bg-emerald-700 hover:bg-emerald-800">
                   Create a post
                 </Button>
               </div>
@@ -463,4 +464,7 @@ const CommunityForum = () => {
   );
 };
 
-export default CommunityForum;
+export default function Community() {
+  const user = useAuthUser();
+  return <CommunityForum key={user?.id ?? "guest"} user={user} />;
+}

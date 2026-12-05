@@ -10,6 +10,7 @@ export const CRISIS_RESPONSE =
   "I'm sorry you're facing this. Serenity cannot provide emergency help. If you might act on these thoughts or are in immediate danger, contact your local emergency services or go to the nearest emergency department now. Please tell someone you trust and ask them to stay with you.";
 
 // This catches explicit current-risk language; it is not a clinical assessment.
-export function needsImmediateSupport(message: string): boolean {
+/** @param {string} message */
+export function needsImmediateSupport(message) {
   return immediateRiskPatterns.some((pattern) => pattern.test(message));
 }

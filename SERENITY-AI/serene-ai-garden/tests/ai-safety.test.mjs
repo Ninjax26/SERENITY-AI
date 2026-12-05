@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { needsImmediateSupport, CRISIS_RESPONSE } from "../src/lib/crisisSupport.ts";
+import { needsImmediateSupport, CRISIS_RESPONSE } from "../src/lib/crisisSupport.mjs";
 import { classifyMood } from "../src/lib/moodClassifier.ts";
 import { handleAIRequest, generateWithFallback } from "../api/ai.ts";
 import { GoogleGenerativeAIFetchError } from "@google/generative-ai";
